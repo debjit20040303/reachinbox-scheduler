@@ -24,61 +24,71 @@ const emailWorker = new Worker<EmailJobData>(
   async (job: Job<EmailJobData>, token?: string) => {
     const { emailId, recipientEmail, subject, body } = job.data;
 
-    // Step 1: Check hourly limit and minimum spacing
-    const rateLimit = await checkRateLimit(getSenderEmail());
-
-    // Debug logging
-    console.log(
-      `[RateLimiter] Job: ${emailId} | Allowed: ${rateLimit.allowed} | Reason: ${rateLimit.reason} | Retry: ${rateLimit.retryAfterMs}ms`
-    );
-
-    if (!rateLimit.allowed) {
-      if (!token) {
-        throw new Error("Missing BullMQ job lock token");
-      }
-
-      const retryAfterMs = Math.max(1000, rateLimit.retryAfterMs);
-      const nextExecution = Date.now() + retryAfterMs;
-
-      await prisma.email.update({
-        where: { id: emailId },
-        data: {
-          status: "scheduled",
-          errorMessage: null,
-        },
-      });
-
-      if (rateLimit.reason === "hourly") {
-        console.log(
-          `Hourly rate limit reached. Delaying ${emailId} by ${retryAfterMs}ms`
-        );
-      } else if (rateLimit.reason === "spacing") {
-        console.log(
-          `Minimum spacing limit reached. Delaying ${emailId} by ${retryAfterMs}ms`
-        );
-      }
-
-      await job.moveToDelayed(nextExecution, token);
-      throw new DelayedError();
-    }
+    console.log("----------------------------------");
+    console.log("Processing email:", emailId);
+    console.log("Recipient:", recipientEmail);
+    console.log("Attempt:", job.attemptsMade + 1);
+    console.log("----------------------------------");
 
     try {
-      // Step 2: Mark email as processing
+      // 1. Check rate limit
+      const rateLimit = await checkRateLimit(getSenderEmail());
+
+      console.log("[RateLimiter]", {
+        allowed: rateLimit.allowed,
+        reason: rateLimit.reason,
+        retryAfterMs: rateLimit.retryAfterMs,
+      });
+
+      if (!rateLimit.allowed) {
+        if (!token) {
+          throw new Error("Missing BullMQ job lock token");
+        }
+
+        const retryAfterMs = Math.max(
+          1000,
+          rateLimit.retryAfterMs
+        );
+
+        await prisma.email.update({
+          where: { id: emailId },
+          data: {
+            status: "scheduled",
+            errorMessage: null,
+          },
+        });
+
+        await job.moveToDelayed(
+          Date.now() + retryAfterMs,
+          token
+        );
+
+        console.log(
+          `Email delayed: ${emailId}, ${retryAfterMs}ms`
+        );
+
+        throw new DelayedError();
+      }
+
+      // 2. Mark as processing
       await prisma.email.update({
         where: { id: emailId },
         data: {
           status: "processing",
+          errorMessage: null,
         },
       });
 
-      // Step 3: Send email
+      // 3. Send email
+      console.log("Sending email through SMTP...");
+
       const result = await sendEmail(
         recipientEmail,
         subject,
         body
       );
 
-      // Step 4: Update database after successful sending
+      // 4. Mark as sent
       await prisma.email.update({
         where: { id: emailId },
         data: {
@@ -88,7 +98,9 @@ const emailWorker = new Worker<EmailJobData>(
         },
       });
 
-      console.log("Email sent:", emailId);
+      console.log("EMAIL SENT SUCCESSFULLY");
+      console.log("Email ID:", emailId);
+      console.log("Message ID:", result.messageId);
       console.log("Preview URL:", result.previewUrl);
 
       return {
@@ -97,21 +109,40 @@ const emailWorker = new Worker<EmailJobData>(
         previewUrl: result.previewUrl,
       };
     } catch (error) {
+      // BullMQ delayed jobs are not failed jobs
+      if (error instanceof DelayedError) {
+        throw error;
+      }
+
       const message =
         error instanceof Error
           ? error.message
-          : "Unknown email error";
+          : String(error);
 
-      const isFinalAttempt =
-        job.attemptsMade + 1 >= Number(job.opts.attempts || 1);
+      const maxAttempts = Number(job.opts.attempts || 1);
+      const currentAttempt = job.attemptsMade + 1;
+      const isFinalAttempt = currentAttempt >= maxAttempts;
 
-      await prisma.email.update({
-        where: { id: emailId },
-        data: {
-          status: isFinalAttempt ? "failed" : "queued",
-          errorMessage: message,
-        },
-      });
+      console.error("EMAIL PROCESSING ERROR");
+      console.error("Email ID:", emailId);
+      console.error("Recipient:", recipientEmail);
+      console.error("Attempt:", currentAttempt, "/", maxAttempts);
+      console.error("Error:", message);
+
+      try {
+        await prisma.email.update({
+          where: { id: emailId },
+          data: {
+            status: isFinalAttempt ? "failed" : "queued",
+            errorMessage: message,
+          },
+        });
+      } catch (dbError) {
+        console.error(
+          "Failed to update email status in database:",
+          dbError
+        );
+      }
 
       throw error;
     }
@@ -124,11 +155,14 @@ const emailWorker = new Worker<EmailJobData>(
 
 // Worker events
 emailWorker.on("completed", (job) => {
-  console.log(`Job ${job.id} completed`);
+  console.log(`Job ${job.id} completed successfully`);
 });
 
 emailWorker.on("failed", (job, error) => {
-  console.error(`Job ${job?.id} failed:`, error.message);
+  console.error(
+    `Job ${job?.id} failed:`,
+    error.message
+  );
 });
 
 emailWorker.on("error", (error) => {
