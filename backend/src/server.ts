@@ -5,7 +5,6 @@ dotenv.config();
 import app from "./app";
 import prisma from "./config/database";
 import redisConnection from "./config/redis";
-import { verifySMTP } from "./services/mail.service";
 
 import "./workers/email.worker";
 
@@ -21,13 +20,10 @@ async function startServer() {
     await redisConnection.ping();
     console.log("Redis connected successfully");
 
-    // SMTP
-    await verifySMTP();
-
     // Express
     app.listen(PORT, () => {
       console.log(
-        `PulseMail running on http://localhost:${PORT}`
+        `PulseMail running on port ${PORT}`
       );
     });
   } catch (error) {
