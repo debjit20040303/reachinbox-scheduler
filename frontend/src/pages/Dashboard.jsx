@@ -21,8 +21,11 @@ import {
 } from "lucide-react";
 import axios from "axios";
 
-const API_URL = "http://localhost:5000/api/emails";
-const LEADS_API_URL = "http://localhost:5000/api/leads";
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+
+const API_URL = `${API_BASE_URL}/emails`;
+const LEADS_API_URL = `${API_BASE_URL}/leads`;
 
 function Dashboard() {
   const [activeTab, setActiveTab] = useState("All Emails");
@@ -59,7 +62,6 @@ function Dashboard() {
   const [rescheduleId, setRescheduleId] = useState(null);
   const [newScheduleTime, setNewScheduleTime] = useState("");
 
-  // Campaign form state
   const [campaignSubject, setCampaignSubject] = useState("");
   const [campaignBody, setCampaignBody] = useState("");
   const [campaignLoading, setCampaignLoading] = useState(false);
@@ -71,9 +73,7 @@ function Dashboard() {
     Authorization: `Bearer ${localStorage.getItem("token")}`,
   });
 
-  // ==========================================
   // FETCH EMAIL DASHBOARD DATA
-  // ==========================================
 
   const fetchDashboardData = async () => {
     try {
@@ -96,7 +96,6 @@ function Dashboard() {
       }
     } catch (err) {
       console.error("Dashboard fetch error:", err);
-
       setError(
         err.response?.data?.message ||
           "Failed to load dashboard data. Please try again."
@@ -106,9 +105,7 @@ function Dashboard() {
     }
   };
 
-  // ==========================================
   // FETCH LEADS
-  // ==========================================
 
   const fetchLeads = async () => {
     try {
@@ -124,18 +121,13 @@ function Dashboard() {
       }
     } catch (err) {
       console.error("Fetch leads error:", err);
-
-      setLeadError(
-        err.response?.data?.message || "Failed to load leads."
-      );
+      setLeadError(err.response?.data?.message || "Failed to load leads.");
     } finally {
       setLeadsLoading(false);
     }
   };
 
-  // ==========================================
   // FETCH CAMPAIGN HISTORY
-  // ==========================================
 
   const fetchCampaigns = async () => {
     try {
@@ -151,19 +143,15 @@ function Dashboard() {
       }
     } catch (err) {
       console.error("Campaign history error:", err);
-
       setCampaignsError(
-        err.response?.data?.message ||
-          "Failed to load campaign history."
+        err.response?.data?.message || "Failed to load campaign history."
       );
     } finally {
       setCampaignsLoading(false);
     }
   };
 
-  // ==========================================
   // INITIAL DATA FETCH
-  // ==========================================
 
   useEffect(() => {
     fetchDashboardData();
@@ -171,9 +159,7 @@ function Dashboard() {
     fetchCampaigns();
   }, []);
 
-  // ==========================================
   // REFRESH ALL DATA
-  // ==========================================
 
   const handleRefresh = () => {
     fetchDashboardData();
@@ -181,13 +167,10 @@ function Dashboard() {
     fetchCampaigns();
   };
 
-  // ==========================================
   // CSV UPLOAD
-  // ==========================================
 
   const handleCsvUpload = async (event) => {
     const file = event.target.files?.[0];
-
     if (!file) return;
 
     setLeadMessage("");
@@ -208,9 +191,7 @@ function Dashboard() {
       const response = await axios.post(
         `${LEADS_API_URL}/upload`,
         formData,
-        {
-          headers: getHeaders(),
-        }
+        { headers: getHeaders() }
       );
 
       if (response.data.success) {
@@ -224,7 +205,6 @@ function Dashboard() {
       }
     } catch (err) {
       console.error("CSV upload error:", err);
-
       setLeadError(
         err.response?.data?.message ||
           "CSV upload failed. Please try again."
@@ -235,9 +215,7 @@ function Dashboard() {
     }
   };
 
-  // ==========================================
   // CREATE BULK CAMPAIGN
-  // ==========================================
 
   const handleBulkCampaign = async (event) => {
     event.preventDefault();
@@ -271,14 +249,11 @@ function Dashboard() {
           subject: campaignSubject.trim(),
           body: campaignBody.trim(),
         },
-        {
-          headers: getHeaders(),
-        }
+        { headers: getHeaders() }
       );
 
       if (response.data.success) {
         setCampaignResult(response.data);
-
         setCampaignMessage(
           response.data.message || "Campaign created successfully."
         );
@@ -293,7 +268,6 @@ function Dashboard() {
       }
     } catch (err) {
       console.error("Bulk campaign error:", err);
-
       setCampaignError(
         err.response?.data?.message ||
           "Failed to create bulk campaign."
@@ -303,9 +277,7 @@ function Dashboard() {
     }
   };
 
-  // ==========================================
   // CANCEL SCHEDULED EMAIL
-  // ==========================================
 
   const handleCancel = async (emailId) => {
     const confirmed = window.confirm(
@@ -337,9 +309,7 @@ function Dashboard() {
     }
   };
 
-  // ==========================================
   // RESCHEDULE EMAIL
-  // ==========================================
 
   const handleReschedule = async (emailId) => {
     if (!newScheduleTime) {
@@ -365,12 +335,8 @@ function Dashboard() {
 
       const response = await axios.patch(
         `${API_URL}/${emailId}/reschedule`,
-        {
-          scheduledAt: selectedDate.toISOString(),
-        },
-        {
-          headers: getHeaders(),
-        }
+        { scheduledAt: selectedDate.toISOString() },
+        { headers: getHeaders() }
       );
 
       setActionMessage(
@@ -390,36 +356,22 @@ function Dashboard() {
     }
   };
 
-  // ==========================================
   // STATISTICS
-  // ==========================================
 
   const statsCards = [
-    {
-      title: "Total Emails",
-      value: stats.totalEmails,
-      icon: Mail,
-    },
-    {
-      title: "Sent Emails",
-      value: stats.sentEmails,
-      icon: Send,
-    },
-    {
-      title: "Scheduled",
-      value: stats.scheduledEmails,
-      icon: Clock,
-    },
+    { title: "Total Emails", value: stats.totalEmails, icon: Mail },
+    { title: "Sent Emails", value: stats.sentEmails, icon: Send },
+    { title: "Scheduled", value: stats.scheduledEmails, icon: Clock },
     {
       title: "Campaigns",
-      value: new Set(emails.map((email) => email.campaignId)).size,
+      value: new Set(
+        emails.map((email) => email.campaignId).filter(Boolean)
+      ).size,
       icon: CalendarDays,
     },
   ];
 
-  // ==========================================
   // FILTER EMAILS
-  // ==========================================
 
   const filteredEmails = emails.filter((email) => {
     const matchesSearch =
@@ -428,20 +380,16 @@ function Dashboard() {
 
     let matchesTab = true;
 
-    if (activeTab === "Sent") {
-      matchesTab = email.status === "sent";
-    } else if (activeTab === "Scheduled") {
+    if (activeTab === "Sent") matchesTab = email.status === "sent";
+    else if (activeTab === "Scheduled")
       matchesTab = email.status === "scheduled";
-    } else if (activeTab === "Failed") {
+    else if (activeTab === "Failed")
       matchesTab = email.status === "failed";
-    }
 
     return matchesSearch && matchesTab;
   });
 
-  // ==========================================
   // FILTER LEADS
-  // ==========================================
 
   const filteredLeads = leads.filter((lead) => {
     const query = leadSearch.toLowerCase();
@@ -452,40 +400,30 @@ function Dashboard() {
     );
   });
 
-  // ==========================================
   // STATUS STYLE
-  // ==========================================
 
   const getStatusStyle = (status) => {
     switch (status) {
       case "sent":
       case "completed":
         return "bg-green-100 text-green-700";
-
       case "scheduled":
         return "bg-blue-100 text-blue-700";
-
       case "failed":
         return "bg-red-100 text-red-700";
-
       case "partially_failed":
         return "bg-orange-100 text-orange-700";
-
       case "queued":
       case "processing":
         return "bg-yellow-100 text-yellow-700";
-
       case "cancelled":
         return "bg-slate-100 text-slate-600";
-
       default:
         return "bg-slate-100 text-slate-600";
     }
   };
 
-  // ==========================================
   // DATE FORMAT
-  // ==========================================
 
   const formatDate = (date) => {
     if (!date) return "-";
@@ -499,24 +437,17 @@ function Dashboard() {
     });
   };
 
-  // ==========================================
   // LOGOUT
-  // ==========================================
 
   const handleLogout = () => {
     localStorage.removeItem("token");
     window.location.href = "/";
   };
 
-  // ==========================================
   // UI
-  // ==========================================
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
-
-      {/* SIDEBAR */}
-
       <aside className="w-64 bg-slate-950 text-white p-6 hidden md:block shrink-0">
         <h1 className="text-2xl font-bold mb-12">✉ PulseMail</h1>
 
@@ -532,9 +463,7 @@ function Dashboard() {
           Dashboard
         </button>
 
-        <div className="mt-8 text-slate-400 text-sm">
-          WORKSPACE
-        </div>
+        <div className="mt-8 text-slate-400 text-sm">WORKSPACE</div>
 
         <button
           onClick={() => setActiveSection("Emails")}
@@ -587,18 +516,11 @@ function Dashboard() {
         </button>
       </aside>
 
-      {/* MAIN CONTENT */}
-
       <main className="flex-1 min-w-0 p-6 md:p-10">
-
-        {/* HEADER */}
-
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-3xl font-bold text-slate-900">
-              {activeSection === "Emails"
-                ? "Dashboard"
-                : activeSection}
+              {activeSection === "Emails" ? "Dashboard" : activeSection}
             </h2>
 
             <p className="text-slate-500 mt-2">
@@ -632,15 +554,11 @@ function Dashboard() {
           </div>
         </div>
 
-        {/* EMAIL ERRORS */}
-
         {error && activeSection === "Emails" && (
           <div className="mt-6 rounded-xl bg-red-50 border border-red-200 p-4 text-red-700">
             {error}
           </div>
         )}
-
-        {/* EMAIL ACTION MESSAGE */}
 
         {actionMessage && activeSection === "Emails" && (
           <div className="mt-6 rounded-xl bg-indigo-50 border border-indigo-100 p-4 text-indigo-700 flex justify-between items-center">
@@ -651,9 +569,7 @@ function Dashboard() {
           </div>
         )}
 
-        {/* ======================================
-            EMAIL SECTION
-        ====================================== */}
+        {/* EMAIL SECTION */}
 
         {activeSection === "Emails" && (
           <>
@@ -670,7 +586,6 @@ function Dashboard() {
                       <p className="text-slate-500">{item.title}</p>
                       <Icon className="text-indigo-600" />
                     </div>
-
                     <h3 className="text-3xl font-bold mt-5">
                       {loading ? "..." : item.value}
                     </h3>
@@ -751,11 +666,9 @@ function Dashboard() {
                           <td className="py-4 pr-4 text-sm text-slate-700">
                             {email.recipientEmail}
                           </td>
-
                           <td className="py-4 pr-4 text-sm font-medium text-slate-900">
                             {email.subject}
                           </td>
-
                           <td className="py-4 pr-4">
                             <span
                               className={`px-3 py-1 rounded-full text-xs font-semibold capitalize ${getStatusStyle(
@@ -765,11 +678,9 @@ function Dashboard() {
                               {email.status}
                             </span>
                           </td>
-
                           <td className="py-4 pr-4 text-sm text-slate-500">
                             {formatDate(email.scheduledAt)}
                           </td>
-
                           <td className="py-4 pr-4">
                             {email.status === "scheduled" ? (
                               <div className="flex flex-col gap-2 min-w-40">
@@ -783,7 +694,6 @@ function Dashboard() {
                                       }
                                       className="w-full rounded-lg border p-2 text-xs"
                                     />
-
                                     <div className="flex gap-2">
                                       <button
                                         onClick={() =>
@@ -795,7 +705,6 @@ function Dashboard() {
                                         <Check size={14} />
                                         Save
                                       </button>
-
                                       <button
                                         onClick={() => {
                                           setRescheduleId(null);
@@ -819,7 +728,6 @@ function Dashboard() {
                                     >
                                       Reschedule
                                     </button>
-
                                     <button
                                       onClick={() => handleCancel(email.id)}
                                       disabled={actionLoading === email.id}
@@ -846,9 +754,7 @@ function Dashboard() {
           </>
         )}
 
-        {/* ======================================
-            LEADS SECTION
-        ====================================== */}
+        {/* LEADS SECTION */}
 
         {activeSection === "Leads" && (
           <>
@@ -858,7 +764,6 @@ function Dashboard() {
                   <p className="text-slate-500">Total Leads</p>
                   <Users className="text-indigo-600" />
                 </div>
-
                 <h3 className="text-3xl font-bold mt-5">
                   {leadsLoading ? "..." : leads.length}
                 </h3>
@@ -869,10 +774,7 @@ function Dashboard() {
                   <p className="text-slate-500">CSV Import</p>
                   <FileSpreadsheet className="text-green-600" />
                 </div>
-
-                <h3 className="text-xl font-bold mt-5">
-                  Lead Management
-                </h3>
+                <h3 className="text-xl font-bold mt-5">Lead Management</h3>
                 <p className="text-sm text-slate-500 mt-1">
                   Import contacts using CSV files.
                 </p>
@@ -900,7 +802,6 @@ function Dashboard() {
                 >
                   <Upload size={19} />
                   {uploadLoading ? "Uploading..." : "Upload CSV"}
-
                   <input
                     type="file"
                     accept=".csv,text/csv"
@@ -938,7 +839,6 @@ function Dashboard() {
                     Manage your imported email contacts.
                   </p>
                 </div>
-
                 <div className="flex items-center gap-2 rounded-lg border px-3 py-2">
                   <Search size={17} className="text-slate-400" />
                   <input
@@ -974,7 +874,6 @@ function Dashboard() {
                         <th className="py-4 pr-4">Created At</th>
                       </tr>
                     </thead>
-
                     <tbody>
                       {filteredLeads.map((lead) => (
                         <tr
@@ -984,11 +883,9 @@ function Dashboard() {
                           <td className="py-4 pr-4 text-sm font-medium text-slate-800">
                             {lead.name || "—"}
                           </td>
-
                           <td className="py-4 pr-4 text-sm text-slate-600">
                             {lead.email}
                           </td>
-
                           <td className="py-4 pr-4 text-sm text-slate-500">
                             {formatDate(lead.createdAt)}
                           </td>
@@ -1002,21 +899,16 @@ function Dashboard() {
           </>
         )}
 
-        {/* ======================================
-            CAMPAIGNS SECTION
-        ====================================== */}
+        {/* CAMPAIGNS SECTION */}
 
         {activeSection === "Campaigns" && (
           <>
-            {/* CAMPAIGN SUMMARY */}
-
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mt-10">
               <div className="rounded-2xl bg-white p-6 border border-slate-100 shadow-sm">
                 <div className="flex justify-between">
                   <p className="text-slate-500">Available Leads</p>
                   <Users className="text-indigo-600" />
                 </div>
-
                 <h3 className="text-3xl font-bold mt-5">
                   {leadsLoading ? "..." : leads.length}
                 </h3>
@@ -1027,7 +919,6 @@ function Dashboard() {
                   <p className="text-slate-500">Sent Emails</p>
                   <Send className="text-green-600" />
                 </div>
-
                 <h3 className="text-3xl font-bold mt-5">
                   {loading ? "..." : stats.sentEmails}
                 </h3>
@@ -1038,21 +929,17 @@ function Dashboard() {
                   <p className="text-slate-500">Queued Emails</p>
                   <Clock className="text-amber-600" />
                 </div>
-
                 <h3 className="text-3xl font-bold mt-5">
                   {loading ? "..." : stats.queuedEmails}
                 </h3>
               </div>
             </div>
 
-            {/* CREATE CAMPAIGN FORM */}
-
             <div className="mt-8 max-w-4xl bg-white rounded-2xl border border-slate-100 shadow-sm p-6 md:p-8">
               <div className="flex items-center gap-3 mb-6">
                 <div className="p-3 rounded-xl bg-indigo-50">
                   <Megaphone className="text-indigo-600" size={24} />
                 </div>
-
                 <div>
                   <h3 className="text-xl font-bold text-slate-900">
                     Create Bulk Campaign
@@ -1072,7 +959,6 @@ function Dashboard() {
                     All uploaded leads will receive this email.
                   </p>
                 </div>
-
                 <span className="text-2xl font-bold text-indigo-700">
                   {leadsLoading ? "..." : leads.length}
                 </span>
@@ -1083,7 +969,6 @@ function Dashboard() {
                   <label className="block text-sm font-semibold text-slate-700 mb-2">
                     Email Subject
                   </label>
-
                   <input
                     type="text"
                     value={campaignSubject}
@@ -1099,7 +984,6 @@ function Dashboard() {
                   <label className="block text-sm font-semibold text-slate-700 mb-2">
                     Email Message
                   </label>
-
                   <textarea
                     value={campaignBody}
                     onChange={(e) => setCampaignBody(e.target.value)}
@@ -1122,7 +1006,6 @@ function Dashboard() {
                       <Check size={18} />
                       {campaignMessage}
                     </div>
-
                     {campaignResult && (
                       <div className="mt-3 space-y-1 text-sm">
                         <p>Total recipients: {campaignResult.totalLeads}</p>
@@ -1166,9 +1049,7 @@ function Dashboard() {
               </form>
             </div>
 
-            {/* ======================================
-                CAMPAIGN HISTORY
-            ====================================== */}
+            {/* CAMPAIGN HISTORY */}
 
             <div className="mt-8 bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
@@ -1176,7 +1057,6 @@ function Dashboard() {
                   <div className="rounded-xl bg-indigo-50 p-3">
                     <History className="text-indigo-600" size={23} />
                   </div>
-
                   <div>
                     <h3 className="text-xl font-bold text-slate-900">
                       Campaign History
@@ -1203,7 +1083,6 @@ function Dashboard() {
               {campaignsError && (
                 <div className="mt-5 rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700 flex items-center justify-between gap-3">
                   <span>{campaignsError}</span>
-
                   <button onClick={fetchCampaigns}>
                     <RefreshCw size={17} />
                   </button>
@@ -1220,15 +1099,10 @@ function Dashboard() {
                 </div>
               ) : campaigns.length === 0 ? (
                 <div className="py-16 text-center">
-                  <History
-                    size={42}
-                    className="mx-auto text-slate-300"
-                  />
-
+                  <History size={42} className="mx-auto text-slate-300" />
                   <h4 className="font-semibold text-slate-700 mt-4">
                     No campaigns found
                   </h4>
-
                   <p className="text-sm text-slate-400 mt-2">
                     Create your first bulk campaign to see it here.
                   </p>
@@ -1257,7 +1131,6 @@ function Dashboard() {
                           <th className="py-4 pr-4">Created At</th>
                         </tr>
                       </thead>
-
                       <tbody>
                         {campaigns.map((campaign) => (
                           <tr
@@ -1268,28 +1141,22 @@ function Dashboard() {
                               <p className="text-sm font-semibold text-slate-800">
                                 {campaign.subject}
                               </p>
-
                               <p className="text-xs text-slate-400 mt-1 break-all">
                                 ID: {campaign.id}
                               </p>
                             </td>
-
                             <td className="py-4 pr-4 text-sm text-slate-700">
                               {campaign.totalEmails ?? 0}
                             </td>
-
                             <td className="py-4 pr-4 text-sm font-semibold text-green-600">
                               {campaign.sentCount ?? 0}
                             </td>
-
                             <td className="py-4 pr-4 text-sm font-semibold text-red-600">
                               {campaign.failedCount ?? 0}
                             </td>
-
                             <td className="py-4 pr-4 text-sm font-semibold text-amber-600">
                               {campaign.queuedCount ?? 0}
                             </td>
-
                             <td className="py-4 pr-4">
                               <span
                                 className={`inline-block px-3 py-1 rounded-full text-xs font-semibold capitalize ${getStatusStyle(
@@ -1299,7 +1166,6 @@ function Dashboard() {
                                 {campaign.status.replace("_", " ")}
                               </span>
                             </td>
-
                             <td className="py-4 pr-4 text-sm text-slate-500 whitespace-nowrap">
                               {formatDate(campaign.createdAt)}
                             </td>
@@ -1319,4 +1185,3 @@ function Dashboard() {
 }
 
 export default Dashboard;
-
