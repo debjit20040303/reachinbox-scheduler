@@ -4,7 +4,10 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Send, Clock, CheckCircle, AlertCircle } from "lucide-react";
 import axios from "axios";
 
-const API_URL = "http://localhost:5000/api/emails";
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+
+const API_URL = `${API_BASE_URL}/emails`;
 
 function ScheduleEmail() {
   const navigate = useNavigate();
